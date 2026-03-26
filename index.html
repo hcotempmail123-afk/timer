@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TERMINAL_TIMER_v1.0</title>
+    <style>
+        :root {
+            --hacker-green: #00ff41;
+            --dark-bg: #050505;
+            --glow: 0 0 10px rgba(0, 255, 65, 0.5), 0 0 20px rgba(0, 255, 65, 0.2);
+            --font-main: 'Courier New', Courier, monospace;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: var(--font-main);
+        }
+
+        body {
+            background-color: var(--dark-bg);
+            color: var(--hacker-green);
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            background-image: radial-gradient(rgba(0, 255, 65, 0.1) 1px, transparent 1px);
+            background-size: 30px 30px;
+        }
+
+        /* Scanline Effect */
+        body::before {
+            content: " ";
+            position: absolute;
+            top: 0; left: 0; bottom: 0; right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), 
+                        linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            background-size: 100% 4px, 3px 100%;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        .screen {
+            display: none;
+            width: 100%;
+            max-width: 500px;
+            padding: 20px;
+            text-align: center;
+            animation: fadeIn 0.5s ease;
+        }
+
+        .screen.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        /* Input Screen Styling */
+        .terminal-header {
+            margin-bottom: 30px;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            border-bottom: 1px solid var(--hacker-green);
+            display: inline-block;
+            padding-bottom: 5px;
+        }
+
+        .input-box {
+            background: transparent;
+            border: 1px solid var(--hacker-green);
+            color: var(--hacker-green);
+            font-size: 2rem;
+            padding: 15px;
+            width: 100%;
+            text-align: center;
+            outline: none;
+            box-shadow: var(--glow);
+            margin-bottom: 20px;
+        }
+
+        .btn {
+            background: var(--hacker-green);
+            color: black;
+            border: none;
+            padding: 12px 30px;
+            font-weight: bold;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            transition: 0.3s;
+        }
+
+        .btn:hover {
+            box-shadow: var(--glow);
+            transform: translateY(-2px);
+        }
+
+        /* Timer Screen Styling */
+        .countdown-display {
+            font-size: 6rem;
+            font-weight: bold;
+            text-shadow: var(--glow);
+            margin: 40px 0;
+        }
+
+        .back-link {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            text-decoration: underline;
+        }
+
+        /* 3-Dot Menu */
+        .menu-container {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+        }
+
+        .dots {
+            cursor: pointer;
+            font-size: 1.5rem;
+            padding: 5px 10px;
+        }
+
+        .menu-content {
+            display: none;
+            position: absolute;
+            right: 0;
+            background: #111;
+            border: 1px solid var(--hacker-green);
+            min-width: 120px;
+            z-index: 100;
+        }
+
+        .menu-content.show {
+            display: block;
+        }
+
+        .menu-item {
+            padding: 10px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            border-bottom: 1px solid rgba(0, 255, 65, 0.2);
+        }
+
+        .menu-item:hover {
+            background: var(--hacker-green);
+            color: black;
+        }
+
+        /* Glitch Effect for text */
+        .glitch {
+            position: relative;
+        }
+
+        .progress-bar-bg {
+            width: 100%;
+            height: 5px;
+            background: rgba(0, 255, 65, 0.1);
+            margin-top: 20px;
+        }
+
+        #progressFill {
+            height: 100%;
+            background: var(--hacker-green);
+            width: 100%;
+            box-shadow: var(--glow);
+            transition: width 1s linear;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- SCREEN 1: INPUT -->
+    <div id="inputScreen" class="screen active">
+        <div class="terminal-header">Ready_for_Operation?_</div>
+        <br>
+        <input type="text" id="timeInput" class="input-box" placeholder="MIN.SEC" autocomplete="off">
+        <p style="font-size: 0.7rem; margin-bottom: 20px;">EX: 5 (5m) OR 5.40 (5m 40s)</p>
+        <button class="btn" onclick="initiateTimer()">Initialize_</button>
+    </div>
+
+    <!-- SCREEN 2: COUNTDOWN -->
+    <div id="timerScreen" class="screen">
+        <div class="back-link" onclick="goBack()">[ RETURN_TO_BASE ]</div>
+        
+        <div class="menu-container">
+            <div class="dots" onclick="toggleMenu()">⋮</div>
+            <div class="menu-content" id="menuContent">
+                <div class="menu-item" onclick="togglePause()" id="pauseBtn">PAUSE</div>
+                <div class="menu-item" onclick="restartTimer()">RESTART</div>
+            </div>
+        </div>
+
+        <div class="terminal-header" style="border: none;">STATUS: EXECUTING_TASK...</div>
+        <div class="countdown-display" id="display">00:00</div>
+        
+        <div class="progress-bar-bg">
+            <div id="progressFill"></div>
+        </div>
+    </div>
+
+    <script>
+        let countdown;
+        let totalSeconds;
+        let remainingSeconds;
+        let isPaused = false;
+
+        const inputScreen = document.getElementById('inputScreen');
+        const timerScreen = document.getElementById('timerScreen');
+        const display = document.getElementById('display');
+        const timeInput = document.getElementById('timeInput');
+        const progressFill = document.getElementById('progressFill');
+        const menuContent = document.getElementById('menuContent');
+        const pauseBtn = document.getElementById('pauseBtn');
+
+        function initiateTimer() {
+            const val = timeInput.value.trim();
+            if (!val) return;
+
+            let mins = 0, secs = 0;
+            if (val.includes('.')) {
+                const parts = val.split('.');
+                mins = parseInt(parts[0]) || 0;
+                secs = parseInt(parts[1]) || 0;
+            } else {
+                mins = parseInt(val) || 0;
+            }
+
+            totalSeconds = (mins * 60) + secs;
+            remainingSeconds = totalSeconds;
+
+            if (totalSeconds <= 0) return;
+
+            // Switch Screen
+            inputScreen.classList.remove('active');
+            timerScreen.classList.add('active');
+            
+            startCounting();
+        }
+
+        function startCounting() {
+            clearInterval(countdown);
+            isPaused = false;
+            pauseBtn.innerText = "PAUSE";
+            
+            updateUI();
+
+            countdown = setInterval(() => {
+                if (!isPaused) {
+                    remainingSeconds--;
+                    updateUI();
+
+                    if (remainingSeconds <= 0) {
+                        clearInterval(countdown);
+                        display.innerText = "time over";
+                        alert("OPERATION COMPLETE!");
+                    }
+                }
+            }, 1000);
+        }
+
+        function updateUI() {
+            const m = Math.floor(remainingSeconds / 60);
+            const s = remainingSeconds % 60;
+            display.innerText = `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+            
+            const percent = (remainingSeconds / totalSeconds) * 100;
+            progressFill.style.width = percent + "%";
+        }
+
+        function togglePause() {
+            isPaused = !isPaused;
+            pauseBtn.innerText = isPaused ? "RESUME" : "PAUSE";
+            toggleMenu();
+        }
+
+        function restartTimer() {
+            remainingSeconds = totalSeconds;
+            startCounting();
+            toggleMenu();
+        }
+
+        function toggleMenu() {
+            menuContent.classList.toggle('show');
+        }
+
+        function goBack() {
+            clearInterval(countdown);
+            timerScreen.classList.remove('active');
+            inputScreen.classList.add('active');
+        }
+
+        function resetTimer() {
+            clearInterval(countdown);
+            remainingSeconds = 0;
+            goBack();
+        }
+
+        // Enter key to start
+        timeInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') initiateTimer();
+        });
+
+        // Close menu when clicking outside
+        window.onclick = function(event) {
+            if (!event.target.matches('.dots')) {
+                menuContent.classList.remove('show');
+            }
+        }
+    </script>
+</body>
+</html>
